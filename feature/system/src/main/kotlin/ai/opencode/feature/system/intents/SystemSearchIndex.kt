@@ -17,6 +17,7 @@ import android.app.appsearch.RemoveByDocumentIdRequest
 import android.app.appsearch.SearchSpec
 import android.app.appsearch.SetSchemaRequest
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,6 +51,7 @@ internal object SystemSearchIndex {
 
     /** Indexes what changed and removes what left the list (a deletion, or a session that aged out of it). */
     suspend fun index(context: Context, server: SessionDirectory.Server, previous: SessionDirectory.Server?) = lock.withLock {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@withLock
         val current = server.sessions.mapTo(HashSet()) { it.id }
         val removed = previous?.sessions.orEmpty().map { it.id }.filter { it !in current }
         val unchanged = previous?.sessions.orEmpty().toSet()
@@ -72,6 +74,7 @@ internal object SystemSearchIndex {
 
     /** Removes a forgotten server's sessions. */
     suspend fun remove(context: Context, serverKey: String) = lock.withLock {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@withLock
         val session = session(context) ?: return@withLock
         val spec = SearchSpec.Builder().addFilterNamespaces(serverKey).build()
         val result = suspendCancellableCoroutine { continuation ->
@@ -177,5 +180,5 @@ internal object SystemSearchIndex {
         if (failures != 0) AppLog.app.debug { "System search $what failed count=$failures" }
     }
 
-    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
+    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 }

@@ -23,6 +23,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.CompletableDeferred
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -208,7 +209,9 @@ class MainActivity : ComponentActivity() {
                     false -> UiModeManager.MODE_NIGHT_NO
                     null -> UiModeManager.MODE_NIGHT_AUTO
                 }
-                uiModeManager.setApplicationNightMode(mode)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    uiModeManager.setApplicationNightMode(mode)
+                }
             }
         }
     }

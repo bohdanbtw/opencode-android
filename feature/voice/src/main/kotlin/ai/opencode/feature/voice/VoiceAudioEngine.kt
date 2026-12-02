@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.*
 import android.media.audiofx.*
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -66,13 +67,17 @@ class LiveVoiceAudioSession(private val context: Context) : VoiceAudioSessionCon
     private var observedMode: Int? = null
     private val deviceIDs = mutableSetOf<Int>()
     private val handler = Handler(Looper.getMainLooper())
-    private val modeListener = AudioManager.OnModeChangedListener {
+    private val modeListenerRef: Any? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) modeChangeListener() else null
+
+    private fun modeChangeListener(): Any = AudioManager.OnModeChangedListener {
         val changed = synchronized(this) {
             val current = manager.mode
             (registered && current != observedMode).also { observedMode = current }
         }
         if (changed) routeChanged()
     }
+
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             val changed = synchronized(this@LiveVoiceAudioSession) {
@@ -89,7 +94,9 @@ class LiveVoiceAudioSession(private val context: Context) : VoiceAudioSessionCon
     }
     private fun routeChanged() { synchronized(this) { listeners.values.map { it.second } }.forEach { it() } }
     override val mode get() = manager.mode
-    override val outputPorts get() = listOfNotNull(manager.communicationDevice?.type)
+    override val outputPorts
+        get() = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) emptyList()
+            else listOfNotNull(runCatching { manager.communicationDevice }.getOrNull()?.type)
     override val isInputAvailable get() = manager.getDevices(AudioManager.GET_DEVICES_INPUTS).isNotEmpty()
     override val routeDescription get() = VoiceAudioQuality.route(manager)
     override suspend fun requestRecordPermission(): Boolean {
@@ -116,7 +123,7 @@ class LiveVoiceAudioSession(private val context: Context) : VoiceAudioSessionCon
         }
     }
     @Synchronized override fun deactivate() {
-        runCatching { manager.clearCommunicationDevice() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { manager.clearCommunicationDevice() }
         val restore = savedMode; savedMode = null
         if (restore != null) {
             observedMode = restore
@@ -129,7 +136,11 @@ class LiveVoiceAudioSession(private val context: Context) : VoiceAudioSessionCon
         if (activeRequest != null) runCatching { manager.abandonAudioFocusRequest(activeRequest) }
     }
     override fun route(atEar: Boolean, demo: Boolean) {
-        if (demo) { runCatching { manager.clearCommunicationDevice() }; return }
+        if (demo) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { manager.clearCommunicationDevice() }
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val available = runCatching { manager.availableCommunicationDevices }.getOrElse { emptyList() }
         val current = runCatching { manager.communicationDevice }.getOrNull()
         val builtin = available.firstOrNull {
@@ -141,7 +152,7 @@ class LiveVoiceAudioSession(private val context: Context) : VoiceAudioSessionCon
         if (desired != null) {
             if (current?.id != desired.id) {
                 val applied = runCatching { manager.setCommunicationDevice(desired) }.getOrElse { error ->
-                    AppLog.voice.notice("Couldn’t select communication device (${error.javaClass.simpleName})")
+                    AppLog.voice.notice("Couldn't select communication device (${error.javaClass.simpleName})")
                     false
                 }
                 if (!applied && external != null && builtin != null && current?.id != builtin.id) {
@@ -160,7 +171,10 @@ class LiveVoiceAudioSession(private val context: Context) : VoiceAudioSessionCon
             // registerAudioDeviceCallback immediately reports every existing device.
             deviceIDs.addAll(manager.getDevices(AudioManager.GET_DEVICES_INPUTS or AudioManager.GET_DEVICES_OUTPUTS).map { it.id })
             manager.registerAudioDeviceCallback(devices, handler)
-            manager.addOnModeChangedListener(context.mainExecutor, modeListener)
+            val listener = modeListenerRef
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && listener != null) {
+                manager.addOnModeChangedListener(context.mainExecutor, listener as AudioManager.OnModeChangedListener)
+            }
             // A selected communication device is an output override. Our route() writes it too.
             registered = true
         }
@@ -169,7 +183,10 @@ class LiveVoiceAudioSession(private val context: Context) : VoiceAudioSessionCon
         listeners.remove(id)
         if (listeners.isEmpty() && registered) {
             manager.unregisterAudioDeviceCallback(devices)
-            manager.removeOnModeChangedListener(modeListener)
+            val listener = modeListenerRef
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && listener != null) {
+                manager.removeOnModeChangedListener(listener as AudioManager.OnModeChangedListener)
+            }
             registered = false
             deviceIDs.clear()
         }

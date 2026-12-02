@@ -28,8 +28,10 @@ import ai.opencode.server.model.SessionLink
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -582,8 +584,12 @@ private class UserBubbleSelectionToolbar(private val platform: TextToolbar, priv
 /** Back ends the selection (iOS: tapping elsewhere), ahead of the screen's own Back while it's up. */
 @Composable
 private fun SelectionBackHandler(onBack: () -> Unit) {
-    val activity = LocalContext.current.findActivity() ?: return
     val current by rememberUpdatedState(onBack)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        BackHandler(onBack = current)
+        return
+    }
+    val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(activity) {
         val callback = OnBackInvokedCallback { current() }
         // Above the app's own handlers (default priority), below a full-screen viewer (overlay).
@@ -647,7 +653,7 @@ internal fun Modifier.voiceMessageBackground(
                     canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint().apply { alpha = body })
                     drawOutline(outline, colors.userBubble.copy(alpha = colors.userBubble.alpha * fillAlpha))
                     // Clipped to the bubble's shape, as iOS clips the light (`clipShape`).
-                    clipPath(Path().apply { addOutline(outline) }) { with(glow.value) { draw(reveal.light, corners, colors.isDark) } }
+                    clipPath(Path().apply { addOutline(outline) }) { val s = this; with(glow.value) { draw(s, reveal.light, corners, colors.isDark) } }
                     canvas.restore()
                 }
             }
@@ -655,7 +661,7 @@ internal fun Modifier.voiceMessageBackground(
                 if (!resting) {
                     drawIntoCanvas { canvas ->
                         canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint().apply { alpha = body })
-                        clipPath(Path().apply { addOutline(outline) }) { with(glow.value) { draw(reveal.light, corners, colors.isDark) } }
+                        clipPath(Path().apply { addOutline(outline) }) { val s = this; with(glow.value) { draw(s, reveal.light, corners, colors.isDark) } }
                         canvas.restore()
                     }
                 }

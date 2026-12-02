@@ -9,6 +9,7 @@ import android.app.Activity
 import android.app.Application
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -207,7 +208,12 @@ private class ScreenFlash {
         ).apply {
             title = "OpenCodeScreenFlash"
             windowAnimations = 0
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                @Suppress("DEPRECATION")
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
         val added = runCatching { scene.windowManager.addView(view, params) }.isSuccess
         if (!added) return null

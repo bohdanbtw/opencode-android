@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 object OpenCodeBuild {
     const val COMPILE_SDK = 37
     const val COMPILE_SDK_MINOR = 1
-    const val MIN_SDK = 33
+    const val MIN_SDK = 28
     const val TARGET_SDK = 37
 }
 
@@ -59,6 +59,7 @@ private fun Project.addCommonDependencies() {
     dependencies {
         add("implementation", platform(libs.findLibrary("compose-bom").get()))
         add("implementation", libs.findLibrary("kotlinx-coroutines-android").get())
+        add("implementation", libs.findLibrary("androidx-activity-compose").get())
         add("testImplementation", libs.findLibrary("junit").get())
         add("testImplementation", libs.findLibrary("kotlinx-coroutines-test").get())
         add("testImplementation", libs.findLibrary("turbine").get())

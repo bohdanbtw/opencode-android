@@ -20,7 +20,9 @@ Release) arrives as a Play update. Details in [docs/releasing.md](docs/releasing
 
 **Sideload instead:** every push to `dev` builds a debug APK and publishes it as the rolling
 [`dev-latest` pre-release](https://github.com/anomalyco/opencode-android/releases/tag/dev-latest).
-It runs on Android 13 or newer.
+It runs on **Android 9 (API 28) or newer** — all post-API-28 platform calls are guarded at
+runtime so older devices fall back gracefully (see
+[`.opencode/notes/api-29-backport.md`](.opencode/notes/api-29-backport.md) for details).
 
 1. On your phone, open
    [opencode-android.apk](https://github.com/anomalyco/opencode-android/releases/download/dev-latest/opencode-android.apk).

@@ -201,7 +201,7 @@ object AgentActivityOrb {
         val m = margin(sizeDp) * density
         val side = box + 2 * m
         val packed = pack(field, cells, area = side, size = sizeDp, density = density, dark = dark, out = scratch)
-        val shader = AgentActivityShaders.orbShader
+        val shader = AgentActivityShaders.orbShader ?: return
         shader.setFloatUniform("header0", packed.header0)
         shader.setFloatUniform("header1", packed.header1)
         shader.setFloatUniform("glowRGB", packed.glowRGB)

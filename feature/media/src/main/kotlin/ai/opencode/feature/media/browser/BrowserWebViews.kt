@@ -26,8 +26,6 @@ import android.view.ContextThemeWrapper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.animation.DecelerateInterpolator
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -36,6 +34,9 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.ProfileStore
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebSettingsCompat
@@ -598,9 +599,9 @@ class BrowserWebViews private constructor() {
                 view,
                 ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
             )
-            activity.window.insetsController?.apply {
-                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsets.Type.systemBars())
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
             }
             entry.fullscreen = view
             entry.fullscreenCallback = callback
@@ -616,7 +617,9 @@ class BrowserWebViews private constructor() {
         entry.fullscreen = null
         entry.fullscreenCallback = null
         (view.parent as? ViewGroup)?.removeView(view)
-        activityOf(entry.context.baseContext)?.window?.insetsController?.show(WindowInsets.Type.systemBars())
+        activityOf(entry.context.baseContext)?.let {
+            WindowCompat.getInsetsController(it.window, it.window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        }
         callback?.onCustomViewHidden()
     }
 

@@ -19,6 +19,7 @@ import android.media.AudioPlaybackConfiguration
 import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -803,8 +804,10 @@ private object LiveDictationAudioEvents {
             }
         }, main)
         // A call taking the audio.
-        audioManager.addOnModeChangedListener(Executor(main::post)) { mode ->
-            if (isCallMode(mode)) handler(DictationAudioEvent.InterruptionBegan)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            audioManager.addOnModeChangedListener(Executor(main::post)) { mode ->
+                if (isCallMode(mode)) handler(DictationAudioEvent.InterruptionBegan)
+            }
         }
         // Devices coming and going.
         audioManager.registerAudioDeviceCallback(object : AudioDeviceCallback() {
@@ -834,6 +837,9 @@ object LiveCapture {
     ): DictationCapture {
         val recording = audio.activate()
         DictationLatency.mark("session_active")
+        // Handing the recognizer an app-side microphone needs Android 13; below it the speech
+        // service records the microphone itself.
+        if (!dictationPipesItsOwnMicrophone) return recognizerOwnsMicrophone(context, audio, recording)
 
         val rate = sampleRates.firstOrNull {
             AudioRecord.getMinBufferSize(it, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) > 0
@@ -896,10 +902,12 @@ object LiveCapture {
             if (previous != null && id != previous) onEvent(DictationCaptureEvent.Interrupted)
         }
         record.addOnRoutingChangedListener(routing, main)
-        val modes = AudioManager.OnModeChangedListener { mode ->
-            if (LiveDictationAudioEvents.isCallMode(mode)) onEvent(DictationCaptureEvent.Interrupted)
-        }
-        audioManager.addOnModeChangedListener(Executor(main::post), modes)
+        val modes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            AudioManager.OnModeChangedListener { mode ->
+                if (LiveDictationAudioEvents.isCallMode(mode)) onEvent(DictationCaptureEvent.Interrupted)
+            }
+        else null
+        modes?.let { audioManager.addOnModeChangedListener(Executor(main::post), it) }
         val recordings = object : AudioManager.AudioRecordingCallback() {
             override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
                 val mine = configs.firstOrNull { it.clientAudioSessionId == record.audioSessionId } ?: return
@@ -916,7 +924,7 @@ object LiveCapture {
             },
             removeObservers = {
                 record.removeOnRoutingChangedListener(routing)
-                audioManager.removeOnModeChangedListener(modes)
+                modes?.let { audioManager.removeOnModeChangedListener(it) }
                 audioManager.unregisterAudioRecordingCallback(recordings)
             },
         )
@@ -926,6 +934,24 @@ object LiveCapture {
             onEvent(DictationCaptureEvent.Interrupted)
         }
         return DictationCapture(format = format, stop = running::stop)
+    }
+
+    /**
+     * Below Android 13 the speech service owns the microphone: the session is claimed and held as
+     * above, so a voice call still yields to a recording and vice versa, but nothing is read here.
+     */
+    private fun recognizerOwnsMicrophone(context: Context, audio: DictationAudio, recording: Int): DictationCapture {
+        val appContext = context.applicationContext
+        DictationAudioSession.isRecording = true
+        DictationRecordingService.start(appContext)
+        return DictationCapture(
+            format = DictationAudioFormat(sampleRate = 16_000, channelCount = 1),
+            stop = {
+                DictationRecordingService.stop(appContext)
+                DictationAudioSession.isRecording = false
+                audio.recordingStopped(recording)
+            },
+        )
     }
 
     /** The recorder, its read loop and observers, stopped once. */

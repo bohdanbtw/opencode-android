@@ -9,6 +9,7 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.feature.settings.onboarding.OnboardingPlaygroundFeature.Phase
 import ai.opencode.feature.settings.onboarding.OnboardingPlaygroundFeature.Variant
 import android.graphics.RuntimeShader
+import android.os.Build
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -136,13 +137,13 @@ internal fun SignalFieldView(scene: SignalFieldScene, modifier: Modifier = Modif
             .fillMaxSize()
             .clearAndSetSemantics { }
             .drawWithCache {
-                val shader = RuntimeShader(SignalFieldShaderSource)
-                val brush = ShaderBrush(shader)
+                val shader: RuntimeShader? = if (Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(SignalFieldShaderSource) }.getOrNull() else null
+                val brush: ShaderBrush? = shader?.let { ShaderBrush(it) }
                 onDrawBehind {
                     renderer.isDark = isDark
                     renderer.highContrast = highContrast
                     renderer.isStill = isStill
-                    if (renderer.draw(shader, currentScene, frameTime.doubleValue, size.width, size.height, density)) {
+                    if (shader != null && brush != null && renderer.draw(shader, currentScene, frameTime.doubleValue, size.width, size.height, density)) {
                         drawRect(brush)
                     }
                 }

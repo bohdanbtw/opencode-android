@@ -10,6 +10,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
@@ -140,7 +141,7 @@ object ComposerUriStaging {
             throw error
         }
         val declared = resolver.getType(source)?.takeIf { it != "application/octet-stream" }
-        val head = runCatching { destination.inputStream().use { it.readNBytes(4096) } }.getOrDefault(ByteArray(0))
+        val head = runCatching { destination.inputStream().use { headBytes(it, 4096) } }.getOrDefault(ByteArray(0))
         return ComposerStagedFile(
             id = id,
             name = fileName,
@@ -148,6 +149,17 @@ object ComposerUriStaging {
             size = destination.length(),
             url = destination,
         )
+    }
+
+    private fun headBytes(stream: java.io.InputStream, limit: Int): ByteArray {
+        val buffer = ByteArray(limit)
+        var read = 0
+        while (read < limit) {
+            val n = stream.read(buffer, read, limit - read)
+            if (n < 0) break
+            read += n
+        }
+        return if (read == limit) buffer else buffer.copyOf(read)
     }
 }
 
@@ -161,6 +173,13 @@ object ComposerPickers {
      * when the server takes uploads ([includesVideos]). Needs no storage permission.
      */
     fun photosIntent(maxItems: Int = AttachmentPickerButton.MAX_PHOTO_SELECTION, includesVideos: Boolean): Intent {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val legacy = Intent(Intent.ACTION_GET_CONTENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(if (includesVideos) "media/*" else "image/*")
+            if (maxItems > 1) legacy.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            return legacy
+        }
         val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
         if (maxItems > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
         if (!includesVideos) intent.type = "image/*"

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's languages, for Android versions without LocaleConfig (Android 13 and older).
+         Keep in step with appLanguages in app/build.gradle.kts. -->
+    <string-array name="core_app_languages" translatable="false">
+        <item>en</item>
+        <item>am</item>
+        <item>az</item>
+        <item>bg</item>
+        <item>bn</item>
+        <item>bs</item>
+        <item>ca</item>
+        <item>cs</item>
+        <item>da</item>
+        <item>de</item>
+        <item>dz</item>
+        <item>el</item>
+        <item>es</item>
+        <item>et</item>
+        <item>fi</item>
+        <item>fo</item>
+        <item>fr</item>
+        <item>hi</item>
+        <item>hr</item>
+        <item>hu</item>
+        <item>hy</item>
+        <item>in</item>
+        <item>is</item>
+        <item>it</item>
+        <item>ja</item>
+        <item>ka</item>
+        <item>km</item>
+        <item>ko</item>
+        <item>lo</item>
+        <item>lt</item>
+        <item>lv</item>
+        <item>mk</item>
+        <item>mn</item>
+        <item>ms</item>
+        <item>my</item>
+        <item>nb</item>
+        <item>ne</item>
+        <item>nl</item>
+        <item>pl</item>
+        <item>pt-BR</item>
+        <item>ro</item>
+        <item>ru</item>
+        <item>si</item>
+        <item>sk</item>
+        <item>sl</item>
+        <item>sq</item>
+        <item>sr</item>
+        <item>sv</item>
+        <item>tg</item>
+        <item>th</item>
+        <item>tk</item>
+        <item>tr</item>
+        <item>uk</item>
+        <item>uz</item>
+        <item>vi</item>
+        <item>zh-CN</item>
+        <item>zh-TW</item>
+    </string-array>
+</resources>

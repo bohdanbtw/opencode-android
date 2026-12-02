@@ -3,6 +3,7 @@ package ai.opencode.feature.drawer.motion
 import ai.opencode.core.ui.DrawerKeyboardSignals
 import ai.opencode.core.ui.LocalDrawerKeyboardSignals
 import android.graphics.Insets
+import android.os.Build
 import android.os.CancellationSignal
 import android.view.View
 import android.view.WindowInsets
@@ -464,6 +465,10 @@ class ImeFollower(private val view: View) : DrawerKeyboardHold.Follower {
 
     /** Shows [shownFraction] of the keys (0 down, 1 up). Asks for control on the first call. */
     override fun follow(shownFraction: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onRefused()
+            return
+        }
         fraction = shownFraction
         pendingFinish = null
         controller?.let {
@@ -588,8 +593,10 @@ fun rememberDrawerKeyboardHold(monitor: DrawerKeyboardMonitor? = null): DrawerKe
     val keyboard = LocalSoftwareKeyboardController.current
     val view = LocalView.current
     val context = LocalContext.current
-    val follower = remember(view) { ImeFollower(view) }
-    if (hold.follower !== follower) hold.follower = follower
+    val follower = remember(view) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ImeFollower(view) else null
+    }
+    if (follower != null && hold.follower !== follower) hold.follower = follower
     val accessibility = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
     DisposableEffect(hold, accessibility) {
         hold.followsCard = accessibility?.isTouchExplorationEnabled != true

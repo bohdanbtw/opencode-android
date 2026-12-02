@@ -17,6 +17,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -722,6 +723,7 @@ private object LinkPreviewLabGate {
             released.complete(Unit)
         } else {
             runCatching {
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Context.RECEIVER_EXPORTED else 0
                 dependency(AppContext).applicationContext.registerReceiver(
                     object : BroadcastReceiver() {
                         override fun onReceive(context: Context, intent: Intent) {
@@ -729,7 +731,7 @@ private object LinkPreviewLabGate {
                         }
                     },
                     IntentFilter(RELEASE),
-                    Context.RECEIVER_EXPORTED,
+                    flags,
                 )
             }.onFailure { released.complete(Unit) }
         }

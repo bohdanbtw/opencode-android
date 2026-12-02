@@ -6,6 +6,7 @@ import ai.opencode.core.ui.appFormattingLocale
 import ai.opencode.server.retry.NetworkPathMonitor
 import android.icu.number.Notation
 import android.icu.number.NumberFormatter
+import android.os.Build
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.text.NumberFormat
@@ -121,11 +122,22 @@ data class LinkPreview(
 
         /** A repository's stars and language, as its facts read. */
         fun repositoryFacts(details: GitHubPreview): String? {
-            val stars = details.stars?.let {
-                "★ " + NumberFormatter.withLocale(appFormattingLocale()).notation(Notation.compactShort()).format(it).toString()
-            }
+            val stars = details.stars?.let { "★ " + compactStars(it) }
             val parts = listOfNotNull(stars, details.language)
             return if (parts.isEmpty()) null else parts.joinToString(" · ")
+        }
+
+        /** `NumberFormatter`'s compact form below Android 11, where it doesn't exist. */
+        private fun compactStars(stars: Int): String {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                return NumberFormatter.withLocale(appFormattingLocale()).notation(Notation.compactShort()).format(stars).toString()
+            }
+            val grouped = NumberFormat.getIntegerInstance(appFormattingLocale())
+            return when {
+                stars >= 1_000_000 -> "${grouped.format(stars / 1_000_000)}M"
+                stars >= 1_000 -> "${grouped.format(stars / 1_000)}K"
+                else -> grouped.format(stars)
+            }
         }
 
         /** Grouped digits in the reader's locale (a GitHub issue's comments). */

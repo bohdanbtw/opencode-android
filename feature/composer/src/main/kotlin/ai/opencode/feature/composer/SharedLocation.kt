@@ -31,6 +31,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -379,17 +380,25 @@ private object LiveLocation {
 
     @Suppress("MissingPermission") // Checked in current().
     private fun updates(context: Context, manager: LocationManager) = callbackFlow {
-        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .filter { it in manager.allProviders && manager.isProviderEnabled(it) }
+        val providers = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+        }.filter { it in manager.allProviders && manager.isProviderEnabled(it) }
         if (providers.isEmpty()) {
             close(LocationClientError.Unavailable)
             return@callbackFlow
         }
         val listener = LocationListener { trySend(it) }
-        val request = LocationRequest.Builder(1_000L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
         val executor: Executor = context.mainExecutor
         for (provider in providers) {
-            runCatching { manager.requestLocationUpdates(provider, request, executor, listener) }
+            val registered = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val request = LocationRequest.Builder(1_000L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+                runCatching { manager.requestLocationUpdates(provider, request, executor, listener) }
+            } else {
+                runCatching { manager.requestLocationUpdates(provider, 1_000L, WANTED_ACCURACY, listener) }
+            }
+            if (registered.isFailure) AppLog.app.notice("location_request_failed provider=$provider")
         }
         awaitClose { manager.removeUpdates(listener) }
     }
@@ -419,6 +428,13 @@ private object LiveLocation {
 
     private suspend fun reverseGeocode(context: Context, fix: Location): Address? {
         if (!Geocoder.isPresent()) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return withTimeoutOrNull(geocodeTimeout) {
+                withContext(Dispatchers.IO) {
+                    Geocoder(context).getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull()
+                }
+            }
+        }
         return withTimeoutOrNull(geocodeTimeout) {
             suspendCancellableCoroutine { continuation ->
                 runCatching {

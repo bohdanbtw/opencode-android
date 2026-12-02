@@ -19,6 +19,7 @@ import android.window.BackEvent
 import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -1556,8 +1557,12 @@ private fun StatusBarEffect(controller: MediaViewerController) {
  */
 @Composable
 internal fun MediaBackHandler(enabled: Boolean, onBack: () -> Unit) {
-    val activity = LocalContext.current.findActivity() ?: return
     val currentOnBack by rememberUpdatedState(onBack)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        BackHandler(enabled = enabled, onBack = currentOnBack)
+        return
+    }
+    val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(activity, enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
         val callback = OnBackInvokedCallback { currentOnBack() }
@@ -1579,11 +1584,15 @@ internal fun MediaPredictiveBackHandler(
     onCancelled: () -> Unit,
     onInvoked: () -> Unit,
 ) {
-    val activity = LocalContext.current.findActivity() ?: return
     val currentOnStarted by rememberUpdatedState(onStarted)
     val currentOnProgressed by rememberUpdatedState(onProgressed)
     val currentOnCancelled by rememberUpdatedState(onCancelled)
     val currentOnInvoked by rememberUpdatedState(onInvoked)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        BackHandler(enabled = enabled, onBack = currentOnInvoked)
+        return
+    }
+    val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(activity, enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
         // Android 13 reports no gesture progress to apps, so back there only dismisses.
